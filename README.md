@@ -43,6 +43,7 @@ Open http://localhost:8080 and start an `order`. For `sales_report`, use the inp
 - Keeps old runs on the version of the workflow they started with
 - Has keys for three roles: viewer, worker and operator
 - Lets workers on other computers, in any language, take steps over the web
+- Has a second worker, written in Rust, that runs commands and really stops them when their time is up
 
 ## Learn more
 
@@ -50,16 +51,19 @@ Open http://localhost:8080 and start an `order`. For `sales_report`, use the inp
 - [Writing workflows](docs/writing-workflows.md): every setting, with examples
 - [Writing tasks](docs/writing-tasks.md): and the one rule that matters
 - [The API](docs/api.md): including how to write a worker in another language
+- [The Rust worker](docs/rust-runner.md): running commands as steps
 - [Running it](docs/running-it.md): keys, backups, clearing out and speed
 - [What comes next](docs/whats-next.md): known gaps and the plan
 
 ## Check it
 
 ```bash
+cargo build --manifest-path runner/Cargo.toml
+cargo test --manifest-path runner/Cargo.toml
 pytest
 ```
 
-The tests start real worker programs and kill them, so they take about half a minute.
+The tests start real programs and kill them, so they take about a minute. Without Rust, `pytest` skips the tests for the Rust worker.
 
 ## Who wrote it
 

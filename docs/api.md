@@ -30,7 +30,7 @@ When something is wrong, the answer has an `error` that says what to fix.
 
 ## A worker in any language
 
-A worker needs four calls and a key with the `worker` role.
+The [Rust worker](rust-runner.md) is a complete example. A worker needs four calls and a key with the `worker` role.
 
 **1. Ask for a step**
 

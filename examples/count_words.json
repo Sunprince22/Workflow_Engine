@@ -1,0 +1,4 @@
+{
+  "name": "count_words",
+  "steps": [{"id": "count", "task": "text.count_words", "input": {"text": "${input.text}"}, "timeout_seconds": 10}]
+}

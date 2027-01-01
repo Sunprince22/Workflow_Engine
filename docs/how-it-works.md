@@ -51,3 +51,5 @@ Every worker checks the clock once a second. Starting the run and moving the sch
 | `api.py`, `web/` | The API and the web page |
 | `tasks/` | Ready-made tasks |
 | `cli/` | The command line |
+
+The Rust worker is in its own folder, `runner/`. It talks to the engine only through the API.

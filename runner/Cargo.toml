@@ -1,0 +1,18 @@
+[package]
+name = "workflow-runner"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+description = "Runs commands as workflow steps, and really stops them when their time is up"
+publish = false
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+ureq = { version = "3", default-features = false, features = ["json"] }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[lints.clippy]
+all = "warn"

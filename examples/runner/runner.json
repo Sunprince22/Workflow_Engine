@@ -1,0 +1,8 @@
+{
+  "engine": "http://127.0.0.1:8080",
+  "name": "my-runner",
+  "slots": 2,
+  "tasks": {
+    "text.count_words": {"command": ["python", "examples/runner/count_words.py"]}
+  }
+}

@@ -7,3 +7,4 @@ data/
 build/
 dist/
 examples/files/report.json
+runner/target/
