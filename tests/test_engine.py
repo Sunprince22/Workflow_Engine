@@ -220,18 +220,20 @@ def test_a_worker_reports_errors_and_results_it_cannot_save(tmp_path):
 
 
 def test_a_stuck_step_goes_to_another_worker(tmp_path):
-    engine, release, calls = Engine(tmp_path / "e.db"), threading.Event(), []
+    engine, started, release, calls = Engine(tmp_path / "e.db"), threading.Event(), threading.Event(), []
     engine.register({"name": "flow", "steps": [{"id": "a", "task": "t", "timeout_seconds": 0.3}]})
     run_id = engine.start("flow")
 
     def sometimes_stuck(data, ctx):
         calls.append(ctx.attempt)
+        started.set()
         if ctx.attempt == 1:
             release.wait(20)
         return ctx.attempt
 
     stuck = threading.Thread(target=Worker(engine, {"t": sometimes_stuck}, lease_seconds=0.3).run_once)
     stuck.start()
+    assert started.wait(15)  # the stuck worker must hold the step before the helper looks for work
     helper, end = Worker(engine, {"t": sometimes_stuck}, lease_seconds=5), time.monotonic() + 15
     while engine.run(run_id)["status"] == "running" and time.monotonic() < end:
         helper.run_once()
