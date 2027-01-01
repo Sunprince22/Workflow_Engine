@@ -65,10 +65,6 @@ pytest
 
 The tests start real programs and kill them, so they take about a minute. Without Rust, `pytest` skips the tests for the Rust worker.
 
-## Who wrote it
-
-Claude, an AI coding tool, wrote this first version on 1 January 2027, at the owner's request.
-
 ## Licence
 
 MIT. You can use, change and share it, as long as you keep the licence text. See [LICENSE](LICENSE).
