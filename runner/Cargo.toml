@@ -4,6 +4,7 @@ version = "0.1.0"
 edition = "2021"
 rust-version = "1.85"
 description = "Runs commands as workflow steps, and really stops them when their time is up"
+license = "MIT"
 publish = false
 
 [dependencies]
