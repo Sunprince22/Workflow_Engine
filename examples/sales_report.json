@@ -1,0 +1,9 @@
+{
+  "name": "sales_report",
+  "steps": [
+    {"id": "read", "task": "files.read_csv", "input": {"path": "${input.file}"}},
+    {"id": "big_sales", "task": "data.filter", "needs": ["read"], "input": {"rows": "${steps.read.output.rows}", "column": "amount", "is": "at_least", "value": 100}},
+    {"id": "totals", "task": "data.totals", "needs": ["read"], "input": {"rows": "${steps.read.output.rows}", "group_by": "region", "add_up": "amount"}},
+    {"id": "write", "task": "files.write_json", "needs": ["totals", "big_sales"], "input": {"path": "report.json", "data": {"by_region": "${steps.totals.output.totals}", "total": "${steps.totals.output.total}", "big_sales": "${steps.big_sales.output.count}"}}}
+  ]
+}

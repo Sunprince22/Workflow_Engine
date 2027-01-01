@@ -1,0 +1,13 @@
+{
+  "name": "order",
+  "on_failure": "undo",
+  "steps": [
+    {"id": "check", "task": "orders.check", "input": {"item": "${input.item}", "price": "${input.price}"}},
+    {"id": "reserve", "task": "orders.reserve", "undo": "orders.put_back", "needs": ["check"], "input": {"item": "${input.item}"}},
+    {"id": "charge", "task": "orders.charge", "undo": "orders.refund", "needs": ["check"], "input": {"amount": "${steps.check.output.total}"}},
+    {"id": "insure", "task": "orders.insure", "needs": ["charge"], "when": {"left": "${input.price}", "is": "at_least", "right": 100}, "input": {"amount": "${input.price}"}},
+    {"id": "pack", "task": "orders.pack", "needs": ["reserve", "charge"], "max_attempts": 2, "backoff_seconds": 0.5, "input": {"item": "${input.item}"}},
+    {"id": "invoice", "task": "orders.invoice", "needs": ["charge"], "input": {"payment": "${steps.charge.output.payment}"}},
+    {"id": "ship", "task": "orders.ship", "needs": ["pack", "invoice", "insure"], "delay_seconds": 1}
+  ]
+}

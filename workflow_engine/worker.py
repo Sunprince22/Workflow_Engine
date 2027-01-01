@@ -7,21 +7,13 @@ import socket
 import threading
 import time
 import uuid
-from dataclasses import dataclass
 from typing import Any, Callable
 
-from .engine import Claim, Engine
+from .engine import Engine
+from .models import Claim, Context
 
 logger = logging.getLogger(__name__)
-TASKS: dict[str, Callable[[Any, "Context"], Any]] = {}
-
-
-@dataclass(frozen=True)
-class Context:
-    run_id: str
-    step_id: str
-    attempt: int
-    key: str  # the same on every attempt: pass it to outside systems so they can spot a repeat
+TASKS: dict[str, Callable[[Any, Context], Any]] = {}
 
 
 def task(name: str):
@@ -75,8 +67,12 @@ class Worker:
     def run_forever(self, stop: threading.Event | None = None, poll_seconds: float = 0.2) -> None:
         stop = stop or threading.Event()
         logger.info("worker %s is ready", self.name)
+        next_look = 0.0
         while not stop.is_set():
             try:
+                if time.monotonic() >= next_look:
+                    next_look = time.monotonic() + 1
+                    self.engine.run_due_schedules()
                 busy = self.run_once()
             except Exception:
                 logger.exception("the worker hit a problem and will carry on")
