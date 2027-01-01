@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Workflow Engine</title>
+<style>
+:root{--ink:#1f2430;--soft:#687082;--line:#dfe3ea;--bg:#f5f6f8;--card:#fff;--waiting:#9aa2b1;--ready:#b7791f;--running:#2563eb;--done:#15803d;--failed:#c62828;--cancelled:#737b8a}
+*{box-sizing:border-box}body{margin:0;font:15px/1.5 system-ui,sans-serif;color:var(--ink);background:var(--bg)}
+header{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:14px 20px;background:var(--card);border-bottom:1px solid var(--line)}
+h1{font-size:18px;margin:0 auto 0 0}h2{font-size:15px;margin:0 0 10px}
+main{display:grid;grid-template-columns:270px minmax(0,1fr);gap:16px;padding:16px 20px;max-width:1300px;margin:auto}
+section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:16px;min-width:0}
+button,select,input{font:inherit;padding:7px 11px;border:1px solid var(--line);border-radius:7px;background:#fff;color:inherit}
+button{cursor:pointer}button.main{background:var(--ink);color:#fff;border-color:var(--ink)}button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--running);outline-offset:2px}
+input{width:260px;max-width:100%;font-family:ui-monospace,monospace;font-size:13px}
+.run{display:flex;justify-content:space-between;width:100%;border:0;text-align:left;padding:8px}.run[aria-current=true]{background:#eef1f6}
+.state{font-weight:600;font-size:13px}.soft{color:var(--soft)}.graph{overflow-x:auto}svg text{font:600 13px system-ui}svg .small{font-weight:400;font-size:11.5px}
+.bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.bar h2{margin:0 auto 0 0}table{width:100%;border-collapse:collapse;font-size:13px}td{padding:5px 8px 5px 0;border-top:1px solid var(--line);vertical-align:top;overflow-wrap:anywhere}td:first-child{white-space:nowrap}
+#message{color:var(--failed);width:100%}#message:empty{display:none}@media(max-width:760px){main{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<header><h1>Workflow Engine</h1>
+<label>Workflow <select id="workflow"></select></label>
+<label>Input <input id="input" value='{"item": "desk lamp", "price": 40}' spellcheck="false"></label>
+<button class="main" id="start">Start a run</button><div id="message" role="alert"></div></header>
+<main><section><h2>Runs</h2><div id="runs"></div></section>
+<div><section><div class="bar"><h2 id="title">Pick a run</h2><button id="cancel" hidden>Cancel</button><button id="retry" hidden>Carry on from the failure</button></div><div class="graph" id="graph"></div></section>
+<section><h2>What happened</h2><table><tbody id="events"></tbody></table></section></div></main>
+<script>
+const $ = id => document.getElementById(id), NS = 'http://www.w3.org/2000/svg';
+let chosen = null, workflowsSeen = '';
+async function call(path, body) {
+  const r = await fetch('/api' + path, body === undefined ? {} : {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify(body)});
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error || (data.detail && JSON.stringify(data.detail)) || 'The server said no (' + r.status + ')');
+  return data;
+}
+const act = fn => async () => { try { $('message').textContent = ''; await fn(); await refresh(); } catch (e) { $('message').textContent = e.message; } };
+function el(tag, text, cls) { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; }
+function svg(tag, attrs, text) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text !== undefined) e.textContent = text; return e; }
+function draw(steps) {
+  const W = 150, H = 58, GX = 56, GY = 22, byId = Object.fromEntries(steps.map(s => [s.id, s])), level = {}, rows = {}, at = {};
+  const depth = id => level[id] ??= byId[id].needs.length ? 1 + Math.max(...byId[id].needs.map(depth)) : 0;
+  steps.forEach(s => { const c = depth(s.id), r = rows[c] = (rows[c] ?? -1) + 1; at[s.id] = [10 + c * (W + GX), 10 + r * (H + GY)]; });
+  const w = 20 + (Math.max(...Object.values(level)) + 1) * (W + GX) - GX, h = 20 + (Math.max(...Object.values(rows)) + 1) * (H + GY) - GY;
+  const g = svg('svg', {width: w, height: h, role: 'img', 'aria-label': steps.map(s => s.id + ' is ' + s.status).join(', ')});
+  steps.forEach(s => s.needs.forEach(n => { const [a, b] = at[n], [c, d] = at[s.id], x = a + W, y = b + H / 2, z = d + H / 2, m = (c - x) / 2;
+    g.append(svg('path', {d: `M${x} ${y}C${x + m} ${y} ${c - m} ${z} ${c} ${z}`, fill: 'none', stroke: 'var(--line)', 'stroke-width': 2})); }));
+  steps.forEach(s => { const [x, y] = at[s.id], color = `var(--${s.status})`, name = s.id.length > 17 ? s.id.slice(0, 16) + '…' : s.id;
+    const box = svg('g', {}); box.append(svg('title', {}, s.id + ': ' + (s.error || s.status)), svg('rect', {x, y, width: W, height: H, rx: 9, fill: 'var(--card)', stroke: color, 'stroke-width': s.status === 'running' ? 3 : 1.6}),
+      svg('text', {x: x + 12, y: y + 24, fill: 'var(--ink)'}, name), svg('text', {x: x + 12, y: y + 43, class: 'small', fill: color}, s.status + (s.attempts > 1 ? `, attempt ${s.attempts}` : ''))); g.append(box); });
+  return g;
+}
+async function refresh() {
+  const [flows, runs] = await Promise.all([call('/workflows'), call('/runs')]);
+  const seen = flows.map(f => f.name).join();
+  if (seen !== workflowsSeen) { workflowsSeen = seen; $('workflow').replaceChildren(...flows.map(f => new Option(f.name, f.name))); }
+  if (!chosen && runs.length) chosen = runs[0].id;
+  const focused = document.activeElement?.dataset?.run;
+  $('runs').replaceChildren(...(runs.length ? runs.map(r => { const b = el('button', undefined, 'run'), s = el('span', r.status, 'state'); b.dataset.run = r.id; s.style.color = `var(--${r.status})`;
+    b.setAttribute('aria-current', r.id === chosen); b.append(el('span', r.workflow + ' ' + r.id.slice(0, 5)), s); b.onclick = act(async () => { chosen = r.id; }); return b; }) : [el('p', 'No runs yet. Start one above.', 'soft')]));
+  if (focused) document.querySelector(`[data-run="${focused}"]`)?.focus();
+  if (!chosen) return;
+  const run = await call('/runs/' + chosen);
+  $('title').textContent = `${run.workflow} version ${run.version}: ${run.status}`; $('cancel').hidden = run.status !== 'running'; $('retry').hidden = run.status !== 'failed';
+  $('graph').replaceChildren(draw(run.steps));
+  $('events').replaceChildren(...run.events.slice().reverse().map(e => { const tr = el('tr'); tr.append(el('td', (e.at - run.created_at).toFixed(1) + ' s', 'soft'), el('td', e.type.replaceAll('_', ' ')), el('td', e.step_id || ''), el('td', e.detail, 'soft')); return tr; }));
+}
+$('start').onclick = act(async () => { let input; try { input = JSON.parse($('input').value || '{}'); } catch { throw new Error('The input is not valid JSON.'); } chosen = (await call('/runs', {workflow: $('workflow').value, input})).id; });
+$('cancel').onclick = act(() => call(`/runs/${chosen}/cancel`, {})); $('retry').onclick = act(() => call(`/runs/${chosen}/retry`, {}));
+(async function loop() { try { await refresh(); if ($('message').textContent.startsWith('Cannot reach')) $('message').textContent = ''; } catch (e) { $('message').textContent = 'Cannot reach the engine: ' + e.message; } setTimeout(loop, 1000); })();
+</script>
+</body>
+</html>
